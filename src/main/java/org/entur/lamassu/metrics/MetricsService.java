@@ -53,6 +53,9 @@ public class MetricsService {
   public static final String METRIC_INCOMING_DATA_MONITORING =
     "app.lamassu.incoming.data.monitoring";
 
+  public static final String KAFKA_DISCARDED = "app.lamassu.kafka.discarded";
+  public static final String LABEL_TOPIC = "topic";
+
   private final MeterRegistry meterRegistry;
 
   private final Logger logger = LoggerFactory.getLogger(this.getClass());
@@ -107,6 +110,10 @@ public class MetricsService {
     } else {
       logger.warn("entity unknown entity={}", entity);
     }
+  }
+
+  public void registerKafkaMessageDiscarded(String topic) {
+    meterRegistry.counter(KAFKA_DISCARDED, LABEL_TOPIC, topic).increment();
   }
 
   public void registerOverdueFilesCount(

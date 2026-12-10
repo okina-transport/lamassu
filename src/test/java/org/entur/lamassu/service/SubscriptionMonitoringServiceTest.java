@@ -1,5 +1,6 @@
 package org.entur.lamassu.service;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -9,14 +10,16 @@ import com.google.gson.JsonParser;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import org.entur.lamassu.config.KafkaConfig;
+import org.entur.lamassu.metrics.MetricsService;
 import org.entur.lamassu.model.provider.FeedProvider;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.kafka.KafkaException;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.support.KafkaHeaders;
 import org.springframework.messaging.Message;
@@ -31,8 +34,84 @@ class SubscriptionMonitoringServiceTest {
   @Mock
   private KafkaTemplate<Integer, String> template;
 
-  @InjectMocks
+  @Mock
+  private KafkaSendExecutor kafkaSendExecutor;
+
+  @Mock
+  private MetricsService metricsService;
+
   private SubscriptionMonitoringService tested;
+
+  @BeforeEach
+  void setUp() {
+    tested =
+      new SubscriptionMonitoringService(
+        config,
+        template,
+        kafkaSendExecutor,
+        metricsService
+      );
+  }
+
+  /** Runs the KAFKA sends synchronously in the test thread. */
+  private void runSendsSynchronously() {
+    when(kafkaSendExecutor.execute(any()))
+      .thenAnswer(invocation -> {
+        invocation.<Runnable>getArgument(0).run();
+        return true;
+      });
+  }
+
+  private FeedProvider feedProvider() {
+    FeedProvider fp = new FeedProvider();
+    fp.setSystemId("1");
+    return fp;
+  }
+
+  private void mockEnabledConfig() {
+    when(config.isKafkaEnabled()).thenReturn(true);
+    when(config.getSubscriptionMonitoringTopic()).thenReturn("topic");
+    when(config.getClientName()).thenReturn("ara");
+    when(config.getEnvironment()).thenReturn("test");
+  }
+
+  @Test
+  void test_sendSubscriptionMonitoringData_whenSendPoolIsFull_discardMessageWithoutBlocking() {
+    // Arrange
+    mockEnabledConfig();
+    when(kafkaSendExecutor.execute(any())).thenReturn(false);
+
+    // Act
+    assertDoesNotThrow(() ->
+      tested.sendSubscriptionMonitoringData(
+        200,
+        feedProvider(),
+        URI.create("https://www.google.fr")
+      )
+    );
+
+    // Assert
+    verify(template, never()).send(any(Message.class));
+    verify(metricsService).registerKafkaMessageDiscarded("topic");
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  void test_sendSubscriptionMonitoringData_whenKafkaSendFails_doNotPropagateException() {
+    // Arrange
+    mockEnabledConfig();
+    runSendsSynchronously();
+    when(template.send(any(Message.class))).thenThrow(new KafkaException("Send failed"));
+
+    // Act & Assert
+    assertDoesNotThrow(() ->
+      tested.sendSubscriptionMonitoringData(
+        200,
+        feedProvider(),
+        URI.create("https://www.google.fr")
+      )
+    );
+  }
 
   @Test
   void test_sendSubscriptionMonitoringData_whenKafkaIsDisabled_doNotSendMessageToKafka() {
@@ -64,6 +143,7 @@ class SubscriptionMonitoringServiceTest {
     when(config.getSubscriptionMonitoringTopic()).thenReturn("topic");
     when(config.getClientName()).thenReturn("ara");
     when(config.getEnvironment()).thenReturn("test");
+    runSendsSynchronously();
 
     FeedProvider fp = new FeedProvider();
     fp.setSystemId("1");
@@ -109,6 +189,7 @@ class SubscriptionMonitoringServiceTest {
     when(config.getSubscriptionMonitoringTopic()).thenReturn("topic");
     when(config.getClientName()).thenReturn("ara");
     when(config.getEnvironment()).thenReturn("test");
+    runSendsSynchronously();
 
     URI producerUrl = URI.create("https://www.google.fr");
     FeedProvider fp = new FeedProvider();
