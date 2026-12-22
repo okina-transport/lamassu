@@ -87,7 +87,12 @@ public class SystemDiscoveryServiceImpl implements SystemDiscoveryService {
     List<FeedProvider> feedProviders = feedProviderService.getFeedProviders();
     if (!this.enableGbfsV3ToV2Mapping && (version == GBFSVersion.Version._2_3)) {
       // remove version V3 feed(s) from V2 discovery when v3 to v2 mapping is disabled
-      feedProviders.removeIf(fp -> fp.getVersion().startsWith("3."));
+      // (filter a copy: the list is the live providers configuration)
+      feedProviders =
+        feedProviders
+          .stream()
+          .filter(fp -> fp.getVersion() == null || !fp.getVersion().startsWith("3."))
+          .toList();
     }
     var mappedSystemDiscovery = new SystemDiscovery();
     mappedSystemDiscovery.setSystems(
