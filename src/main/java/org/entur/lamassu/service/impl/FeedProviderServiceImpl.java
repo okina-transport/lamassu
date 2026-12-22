@@ -166,7 +166,7 @@ public class FeedProviderServiceImpl implements FeedProviderService {
       feedProviderConfig.setProviders(providers);
       restartFeedUpdaters();
     } else {
-      log.info("No changes in providers");
+      log.debug("No changes in providers");
     }
   }
 
@@ -182,6 +182,7 @@ public class FeedProviderServiceImpl implements FeedProviderService {
     existing.setVehicleTypes(incoming.getVehicleTypes());
     existing.setPricingPlans(incoming.getPricingPlans());
     existing.setVersion(incoming.getVersion());
+    existing.setGbfsModality(incoming.getGbfsModality());
     existing.setLastSuccessfulProducerCall(null);
     existing.setLastFailedProducerCall(null);
   }

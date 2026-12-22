@@ -51,7 +51,7 @@ public class IshtarClient {
     List<LamassuProviderDto> response
   ) {
     try {
-      log.info("Ishtar providers content: {}", response);
+      log.debug("Ishtar providers content: {}", response);
 
       return response.stream().map(feedProviderMapper::mapFromApiResponse).toList();
     } catch (Exception e) {

@@ -21,6 +21,7 @@ package org.entur.lamassu.model.provider;
 import java.time.Instant;
 import java.util.List;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 import org.mobilitydata.gbfs.v2_3.gbfs.GBFSFeedName;
 import org.mobilitydata.gbfs.v2_3.system_pricing_plans.GBFSPlan;
 import org.mobilitydata.gbfs.v2_3.vehicle_types.GBFSVehicleType;
@@ -40,8 +41,14 @@ public class FeedProvider {
   private List<GBFSVehicleType> vehicleTypes;
   private List<GBFSPlan> pricingPlans;
   private String version;
+
+  // runtime state, not configuration: must not be seen as a change of the provider
+  @EqualsAndHashCode.Exclude
   private Instant lastSuccessfulProducerCall;
+
+  @EqualsAndHashCode.Exclude
   private Instant lastFailedProducerCall;
+
   private String datasetId;
   private GbfsModality gbfsModality;
 }
